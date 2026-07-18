@@ -7,6 +7,16 @@ import { useCart } from "@/context/CartContext";
 
 const PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='300' viewBox='0 0 400 300'%3E%3Crect fill='%23f2dbb8' width='400' height='300'/%3E%3Ctext fill='%23c4853d' font-family='serif' font-size='18' x='50%25' y='50%25' text-anchor='middle' dy='.3em'%3ENo Image%3C/text%3E%3C/svg%3E";
 
+// NEW: Helper function to instantly compress and resize Supabase images using a free CDN
+const getOptimizedImage = (url: string | null) => {
+  if (!url) return null;
+  // If the URL is already a data URI (like the placeholder), return it as is
+  if (url.startsWith('data:')) return url;
+
+  // w=600 sets max width, q=75 sets quality, output=webp converts to modern fast format
+  return `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=600&q=75&output=webp`;
+};
+
 const allCategories = [{ id: "all", label: "All Products" }, ...CATEGORIES];
 
 export default function Products() {
@@ -78,8 +88,8 @@ export default function Products() {
                 key={cat.id}
                 onClick={() => setActiveCategory(cat.id)}
                 className={`shrink-0 whitespace-nowrap px-6 py-2.5 rounded-full text-sm font-medium transition-all duration-300 ${activeCategory === cat.id
-                    ? "bg-crimson-700 text-white shadow-lg shadow-crimson-700/20"
-                    : "bg-white text-charcoal-muted/70 hover:text-charcoal hover:bg-white/80 border border-charcoal/5"
+                  ? "bg-crimson-700 text-white shadow-lg shadow-crimson-700/20"
+                  : "bg-white text-charcoal-muted/70 hover:text-charcoal hover:bg-white/80 border border-charcoal/5"
                   }`}
               >
                 {cat.label}
@@ -127,7 +137,8 @@ export default function Products() {
                         {/* Image */}
                         <div className="aspect-[4/3] overflow-hidden bg-paprish-100/50 shrink-0 relative">
                           <img
-                            src={product.image_url || PLACEHOLDER}
+                            /* NEW: URL wrapped in getOptimizedImage() */
+                            src={getOptimizedImage(product.image_url) || PLACEHOLDER}
                             alt={product.name}
                             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                             loading="lazy"
