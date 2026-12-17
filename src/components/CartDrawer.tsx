@@ -150,12 +150,17 @@ export default function CartDrawer({ open, onClose }: Props) {
       />
 
       <div
+        inert={!open}
+        onKeyDown={event => {
+          if (event.key === "Escape" && !event.defaultPrevented) onClose();
+        }}
         className={`fixed top-0 right-0 h-full w-full max-w-sm bg-white z-50 flex flex-col shadow-2xl transition-transform duration-400 ease-[cubic-bezier(0.16,1,0.3,1)] ${open ? "translate-x-0" : "translate-x-full"}`}
       >
         <div className="flex items-center justify-between px-6 py-5 border-b border-charcoal/5 shrink-0 bg-white z-10">
           <div className="flex items-center gap-3">
             {step === "checkout" && (
               <button
+                aria-label="Back to cart"
                 onClick={() => setStep("cart")}
                 className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-charcoal hover:bg-gray-200 transition-colors mr-1"
               >
@@ -174,6 +179,7 @@ export default function CartDrawer({ open, onClose }: Props) {
             </div>
           </div>
           <button
+            aria-label="Close cart"
             onClick={onClose}
             className="w-9 h-9 rounded-xl bg-charcoal/5 flex items-center justify-center hover:bg-charcoal/10 transition-colors"
           >

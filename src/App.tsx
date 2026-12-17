@@ -17,6 +17,10 @@ function FloatingCart() {
   return (
     <>
       <button
+        disabled={count === 0}
+        aria-label={`Open cart (${count})`}
+        aria-expanded={open}
+        onKeyDown={event => { if (event.key === "Escape") setOpen(false); }}
         onClick={() => setOpen(true)}
         className={`fixed bottom-6 right-6 z-30 w-14 h-14 bg-charcoal text-white rounded-full shadow-2xl shadow-charcoal/30 flex items-center justify-center transition-all duration-300 hover:bg-charcoal-light hover:scale-110 ${count > 0 ? "scale-100" : "scale-0 pointer-events-none"}`}
       >

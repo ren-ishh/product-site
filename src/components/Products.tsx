@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { Fragment, useRef, useState, useEffect } from "react";
 import ScrollReveal from "./ScrollReveal";
 import { supabase } from "@/lib/supabase";
 import type { Product } from "@/types/product";
@@ -28,27 +28,37 @@ export default function Products() {
 
   // Toast state and handler
   const [toast, setToast] = useState<string | null>(null);
+  const toastTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(toastTimer.current), []);
+
   function handleAddToCart(product: Product, e: React.MouseEvent) {
     e.stopPropagation();
     addToCart(product);
     setToast(`${product.name} added to cart!`);
-    setTimeout(() => setToast(null), 3000);
+    window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(null), 3000);
   }
 
+  const [loadError, setLoadError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    let cancelled = false;
     async function fetchProducts() {
       const { data, error } = await supabase
         .from("products")
         .select("*")
         .order("display_order", { ascending: true });
 
+      if (cancelled) return;
+      setLoadError(Boolean(error));
       if (!error && data) {
         setProducts(data as Product[]);
       }
       setLoading(false);
     }
     fetchProducts();
-  }, []);
+    return () => { cancelled = true; };
+  }, [attempt]);
 
   const filtered = activeCategory === "all"
     ? products
@@ -86,7 +96,12 @@ export default function Products() {
             {allCategories.map((cat) => (
               <button
                 key={cat.id}
-                onClick={() => { setActiveCategory(cat.id); setShowAll(false); }}
+                aria-pressed={activeCategory === cat.id}
+                onClick={() => {
+                  if (cat.id === activeCategory) return;
+                  setActiveCategory(cat.id);
+                  setShowAll(false);
+                }}
                 className={`shrink-0 whitespace-nowrap px-6 py-2.5 rounded-full text-sm font-medium transition-all duration-300 ${activeCategory === cat.id
                   ? "bg-crimson-700 text-white shadow-lg shadow-crimson-700/20"
                   : "bg-white text-charcoal-muted/70 hover:text-charcoal hover:bg-white/80 border border-charcoal/5"
@@ -100,7 +115,7 @@ export default function Products() {
 
         {/* Loading State */}
         {loading && (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {Array.from({ length: 8 }).map((_, i) => (
               <div key={i} className="bg-white rounded-2xl overflow-hidden border border-charcoal/5 animate-pulse">
                 <div className="aspect-[4/3] bg-paprish-100" />
@@ -117,7 +132,15 @@ export default function Products() {
         {/* Products Grid */}
         {!loading && (
           <>
-            {filtered.length === 0 ? (
+            {loadError ? (
+              <div role="alert" className="text-center py-8">
+                <p>We couldn’t load the products.</p>
+                <button className="min-h-11 underline" onClick={() => {
+                  setLoading(true);
+                  setAttempt(value => value + 1);
+                }}>Try again</button>
+              </div>
+            ) : filtered.length === 0 ? (
               <div className="text-center py-24 text-charcoal-muted/50">
                 <p className="font-serif text-2xl mb-2">No products yet</p>
                 <p className="text-sm">Add products from the admin panel to see them here.</p>
@@ -126,86 +149,83 @@ export default function Products() {
               <>
                 <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-6">
                   {filtered.map((product, i) => (
-                    <ScrollReveal
-                      key={product.id}
-                      delay={i * 60}
-                      className={`${!showAll && i >= MOBILE_LIMIT ? "hidden sm:block" : ""}`}
-                    >
-                      <div
-                        className="group bg-white rounded-xl sm:rounded-2xl overflow-hidden hover-lift relative border border-charcoal/5 h-full flex flex-col"
-                      >
-                        {/* Image */}
-                        <div className="aspect-[4/3] overflow-hidden bg-paprish-100/50 shrink-0 relative">
-                          <img
-                            /* NEW: URL wrapped in getOptimizedImage() */
-                            src={getOptimizedImage(product.image_url) || PLACEHOLDER}
-                            alt={product.name}
-                            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                            loading="lazy"
-                            onError={(e) => { e.currentTarget.src = PLACEHOLDER; }}
-                          />
-                          <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 hidden sm:flex items-center justify-center">
+                    <Fragment key={product.id}>
+                      <div className={!showAll && i >= MOBILE_LIMIT ? "hidden sm:block" : ""}>
+                        <div
+                          className="group bg-white rounded-xl sm:rounded-2xl overflow-hidden hover-lift relative border border-charcoal/5 h-full flex flex-col"
+                        >
+                          {/* Image */}
+                          <div className="aspect-[4/3] overflow-hidden bg-paprish-100/50 shrink-0 relative">
+                            <img
+                              /* NEW: URL wrapped in getOptimizedImage() */
+                              src={getOptimizedImage(product.image_url) || PLACEHOLDER}
+                              alt={product.name}
+                              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                              loading="lazy"
+                              onError={(e) => { e.currentTarget.src = PLACEHOLDER; }}
+                            />
+                            <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 hidden sm:flex items-center justify-center">
+                              <button
+                                onClick={(e) => handleAddToCart(product, e)}
+                                className="bg-crimson-700 text-white font-medium text-sm px-5 py-2.5 rounded-full shadow-lg transform translate-y-4 group-hover:translate-y-0 transition-transform duration-300"
+                              >
+                                Add to Cart
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Content */}
+                          <div className="p-3 sm:p-5 flex flex-col flex-1">
+                            {product.featured && (
+                              <div className="product-card-ribbon">Bestseller</div>
+                            )}
+
+                            <h3 className="font-serif font-semibold text-charcoal leading-snug text-xs sm:text-base mb-1 line-clamp-2">
+                              {product.name}
+                            </h3>
+                            <p className="hidden sm:block text-xs text-charcoal-muted/50 leading-relaxed mb-3 line-clamp-2 flex-1">
+                              {product.description}
+                            </p>
+
+                            {/* Moved mt-auto here to push both price and button to the exact bottom */}
+                            <div className="pt-2 sm:pt-3 border-t border-charcoal/5 flex items-center justify-between mt-auto mb-2 sm:mb-0">
+                              <span className="text-[0.55rem] sm:text-[0.65rem] font-sans font-bold tracking-wider text-crimson-700 uppercase truncate mr-1">
+                                {product.weight}
+                              </span>
+                              {product.price && (
+                                <span className="font-sans font-bold text-charcoal text-xs sm:text-base shrink-0">
+                                  ₹{product.price}
+                                </span>
+                              )}
+                            </div>
+
                             <button
                               onClick={(e) => handleAddToCart(product, e)}
-                              className="bg-crimson-700 text-white font-medium text-sm px-5 py-2.5 rounded-full shadow-lg transform translate-y-4 group-hover:translate-y-0 transition-transform duration-300"
+                              className="sm:hidden w-full bg-crimson-700 text-white text-xs font-semibold py-2 rounded-lg hover:bg-crimson-800 transition-colors"
                             >
-                              Add to Cart
+                              + Add to Cart
                             </button>
                           </div>
                         </div>
-
-                        {/* Content */}
-                        <div className="p-3 sm:p-5 flex flex-col flex-1">
-                          {product.featured && (
-                            <div className="product-card-ribbon">Bestseller</div>
-                          )}
-
-                          <h3 className="font-serif font-semibold text-charcoal leading-snug text-xs sm:text-base mb-1 line-clamp-2">
-                            {product.name}
-                          </h3>
-                          <p className="hidden sm:block text-xs text-charcoal-muted/50 leading-relaxed mb-3 line-clamp-2 flex-1">
-                            {product.description}
-                          </p>
-
-                          {/* Moved mt-auto here to push both price and button to the exact bottom */}
-                          <div className="pt-2 sm:pt-3 border-t border-charcoal/5 flex items-center justify-between mt-auto mb-2 sm:mb-0">
-                            <span className="text-[0.55rem] sm:text-[0.65rem] font-sans font-bold tracking-wider text-crimson-700 uppercase truncate mr-1">
-                              {product.weight}
-                            </span>
-                            {product.price && (
-                              <span className="font-sans font-bold text-charcoal text-xs sm:text-base shrink-0">
-                                ₹{product.price}
-                              </span>
-                            )}
-                          </div>
-
+                      </div>
+                      {hasMore && i === MOBILE_LIMIT - 1 && (
+                        <div className="col-span-2 flex justify-center py-2 sm:hidden">
                           <button
-                            onClick={(e) => handleAddToCart(product, e)}
-                            className="sm:hidden w-full bg-crimson-700 text-white text-xs font-semibold py-2 rounded-lg hover:bg-crimson-800 transition-colors"
+                            aria-expanded={showAll}
+                            onClick={() => setShowAll(current => !current)}
+                            className="flex items-center gap-2 bg-white border border-charcoal/10 text-charcoal text-sm font-semibold px-8 py-3 rounded-full shadow-sm hover:bg-paprish-50 transition-colors duration-300"
                           >
-                            + Add to Cart
+                            {showAll ? (
+                              <>Show Less <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 15l-6-6-6 6" /></svg></>
+                            ) : (
+                              <>See All {filtered.length} Products <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 9l6 6 6-6" /></svg></>
+                            )}
                           </button>
                         </div>
-                      </div>
-                    </ScrollReveal>
+                      )}
+                    </Fragment>
                   ))}
                 </div>
-
-                {/* See All / Show Less — mobile only */}
-                {hasMore && (
-                  <div className="flex justify-center mt-8 sm:hidden">
-                    <button
-                      onClick={() => { if (showAll) { setShowAll(false); document.getElementById("products")?.scrollIntoView({ behavior: "smooth", block: "nearest" }); } else { setShowAll(true); } }}
-                      className="flex items-center gap-2 bg-white border border-charcoal/10 text-charcoal text-sm font-semibold px-8 py-3 rounded-full shadow-sm hover:bg-paprish-50 transition-all duration-300"
-                    >
-                      {showAll ? (
-                        <>Show Less <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 15l-6-6-6 6" /></svg></>
-                      ) : (
-                        <>See All {filtered.length} Products <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 9l6 6 6-6" /></svg></>
-                      )}
-                    </button>
-                  </div>
-                )}
               </>
             )}
           </>
@@ -213,7 +233,7 @@ export default function Products() {
       </div>
       {/* Toast Popup */}
       {toast && (
-        <div className="fixed bottom-24 right-6 z-[100] bg-charcoal text-white text-sm font-medium px-6 py-4 rounded-xl shadow-2xl animate-fade-up flex items-center gap-3">
+        <div role="status" className="pointer-events-none fixed bottom-24 right-6 z-[100] bg-charcoal text-white text-sm font-medium px-6 py-4 rounded-xl shadow-2xl animate-fade-up flex items-center gap-3">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#25D366" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
             <polyline points="22 4 12 14.01 9 11.01" />
