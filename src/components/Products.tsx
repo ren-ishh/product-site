@@ -86,7 +86,7 @@ export default function Products() {
             {allCategories.map((cat) => (
               <button
                 key={cat.id}
-                onClick={() => setActiveCategory(cat.id)}
+                onClick={() => { setActiveCategory(cat.id); setShowAll(false); }}
                 className={`shrink-0 whitespace-nowrap px-6 py-2.5 rounded-full text-sm font-medium transition-all duration-300 ${activeCategory === cat.id
                   ? "bg-crimson-700 text-white shadow-lg shadow-crimson-700/20"
                   : "bg-white text-charcoal-muted/70 hover:text-charcoal hover:bg-white/80 border border-charcoal/5"
@@ -195,7 +195,7 @@ export default function Products() {
                 {hasMore && (
                   <div className="flex justify-center mt-8 sm:hidden">
                     <button
-                      onClick={() => setShowAll(!showAll)}
+                      onClick={() => { if (showAll) { setShowAll(false); document.getElementById("products")?.scrollIntoView({ behavior: "smooth", block: "nearest" }); } else { setShowAll(true); } }}
                       className="flex items-center gap-2 bg-white border border-charcoal/10 text-charcoal text-sm font-semibold px-8 py-3 rounded-full shadow-sm hover:bg-paprish-50 transition-all duration-300"
                     >
                       {showAll ? (
